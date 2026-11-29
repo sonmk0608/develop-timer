@@ -279,7 +279,7 @@ $('panel').classList.toggle('ag',ag);$('panel').classList.toggle('end',end);
 document.querySelector('.now').classList.toggle('ag',ag);
 $('skip').disabled=s.k==='dry';
 $('reset').textContent=R.arm&&performance.now()-R.arm<3000?'한 번 더':'처음으로';
-$('steps').innerHTML=R.steps.map((x,j)=>{const c=j<R.i?'done':j===R.i?'cur':'';const v=x.dur?fmt(x.dur):x.stages?x.stages.length+'회':'';return `<div class="row ${c}"><span class="st ${c}">${c==='done'?'<svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6.5l2.5 2.5L10 3.5" fill="none" stroke="#fff" stroke-width="2"/></svg>':''}</span><span class="t"><span>${x.name}</span><small>${x.chem}</small></span><span class="v">${v}</span></div>`}).join('');
+$('steps').innerHTML=R.steps.map((x,j)=>{const c=j<R.i?'done':j===R.i?'cur':'';const v=x.dur?fmt(x.dur):x.stages?x.stages.length+'회':'';return `<div class="row ${c}"><span class="st ${c}">${c==='done'?'<svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6.5l2.5 2.5L10 3.5" fill="none" stroke="#fff" stroke-width="2"/></svg>':''}</span><span class="t"><span>${x.name}</span></span><span class="v">${v}</span></div>`}).join('');
 draw();
 if(typeof syncRec==='function'){syncRec();paintMic()}
 }
