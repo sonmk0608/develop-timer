@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>현상 타이머</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@200;300;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday utility in the manner of a system app: quiet, precise, generous touch targets
+   IDEA the iOS Clock timer and Settings app, adapted to a darkroom process
+   PICTURE a large thin countdown inside an orange progress ring, red agitation ticks outside it
+   COLOUR system grey grounds, white/graphite cards, orange progress, red agitation, green start, blue actions
+   TYPE system UI (One UI / SF) for Korean text + Inter 200 for the numerals
+   LAYOUT Fold main screen (>=680px): timer card pinned left at full height, instruction/voice/steps/settings scroll right. Phone: stacked */
+:root{color-scheme:light dark;--bg:light-dark(#f2f2f7,#000);--card:light-dark(#fff,#1c1c1e);--fill:light-dark(#e9e9ee,#2c2c2e);--ink:light-dark(#000,#fff);--sec:light-dark(#6c6c70,#98989f);--sep:light-dark(#dcdce0,#38383a);--orange:light-dark(#ff9500,#ff9f0a);--red:light-dark(#ff3b30,#ff453a);--green:light-dark(#34c759,#30d158);--blue:light-dark(#007aff,#0a84ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans KR",sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.app{max-width:1180px;margin:0 auto;padding:12px 16px 40px;display:grid;gap:16px}
+.timer{background:var(--card);border-radius:24px;padding:18px 18px 22px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px}
+.tt{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.tt h1{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:0;line-height:1.1}
+.tt span{color:var(--sec);font-size:15px;white-space:nowrap}
+.fig{position:relative;height:min(86vw,420px);container-type:size}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none}
+#sname{font-size:clamp(15px,5cqmin,20px);color:var(--sec);font-weight:500}
+#big{font:200 clamp(56px,24cqmin,150px)/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.03em;margin:2px 0 6px}
+#pill{font-size:clamp(14px,4.2cqmin,17px);font-weight:600;padding:5px 14px;border-radius:999px;background:var(--fill);color:var(--sec);min-height:1.9em;white-space:nowrap}
+.ag #pill{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red)}
+.end #pill{background:color-mix(in srgb,var(--green) 18%,transparent);color:var(--green)}
+.ctl{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 4px}
+.round{width:88px;height:88px;border-radius:50%;border:0;font:600 17px/1.1 system-ui,sans-serif;cursor:pointer;box-shadow:0 0 0 3px var(--card),0 0 0 5px var(--rc);background:var(--rb);color:var(--rt);flex:none;padding:0 6px}
+.round:active{filter:brightness(.88)}
+.round:disabled{opacity:.35}
+#reset{--rb:var(--fill);--rt:var(--ink);--rc:var(--fill)}
+#main{--rb:color-mix(in srgb,var(--green) 20%,var(--card));--rt:var(--green);--rc:color-mix(in srgb,var(--green) 20%,var(--card))}
+#main.pause{--rb:color-mix(in srgb,var(--orange) 20%,var(--card));--rt:var(--orange);--rc:color-mix(in srgb,var(--orange) 20%,var(--card))}
+#main.go{--rb:color-mix(in srgb,var(--blue) 18%,var(--card));--rt:var(--blue);--rc:color-mix(in srgb,var(--blue) 18%,var(--card))}
+#skip{border:0;background:none;color:var(--blue);font:500 16px system-ui,sans-serif;min-height:44px;padding:0 8px;cursor:pointer}
+#skip:disabled{color:var(--sec);opacity:.5}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.col{display:grid;gap:22px;align-content:start}
+.card{background:var(--card);border-radius:16px;overflow:hidden}
+.now{padding:18px 18px 16px;display:grid;gap:6px}
+#lab{font-size:clamp(24px,3.2vw,30px);font-weight:700;letter-spacing:-.02em;line-height:1.2;margin:0}
+.ag #lab{color:var(--red)}
+#sub{color:var(--sec);margin:0;font-size:16px;min-height:1.4em}
+#chem{margin:4px 0 0;font-size:15px;color:var(--sec)}
+.group h2{font-size:13px;font-weight:400;color:var(--sec);margin:0 0 7px 16px;text-transform:none}
+.foot{font-size:13px;color:var(--sec);margin:7px 16px 0;line-height:1.4}
+.row{display:flex;align-items:center;gap:12px;padding:11px 16px;min-height:52px;position:relative}
+.row+.row::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:1px solid var(--sep)}
+.row .t{flex:1;display:grid}
+.row .t small{color:var(--sec);font-size:14px}
+.ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex:none;color:#fff}
+.mic .ic{background:var(--red)}
+.sw{width:51px;height:31px;border-radius:999px;border:0;background:var(--fill);position:relative;cursor:pointer;flex:none;padding:0;transition:background .2s}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.25);transition:transform .2s}
+.sw[aria-checked=true]{background:var(--green)}
+.sw[aria-checked=true]::after{transform:translateX(20px)}
+.sw:disabled{opacity:.4}
+#heard{color:var(--sec);font-size:14px}
+.st{width:24px;height:24px;border-radius:50%;border:2px solid var(--sep);flex:none;display:grid;place-items:center}
+.st.done{background:var(--green);border-color:var(--green)}
+.st.cur{border-color:var(--orange);box-shadow:inset 0 0 0 4px var(--card),inset 0 0 0 12px var(--orange)}
+.steps .row.cur .t>span{font-weight:600}
+.steps .row.done .t{color:var(--sec)}
+.v{color:var(--sec);font-variant-numeric:tabular-nums;white-space:nowrap}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--fill);border-radius:9px;padding:2px;gap:2px;margin:10px 16px}
+.seg button{border:0;background:none;border-radius:7px;min-height:36px;font:500 14px system-ui,sans-serif;color:var(--ink);cursor:pointer;padding:0 4px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:600}
+.seg.sm{margin:0;width:140px}
+.stp{display:flex;background:var(--fill);border-radius:9px;flex:none}
+.stp button{border:0;background:none;width:46px;min-height:34px;font:400 22px/1 system-ui,sans-serif;color:var(--ink);cursor:pointer}
+.stp button+button{border-left:1px solid var(--sep)}
+.stp button:disabled{opacity:.35}
+.num{font:500 17px Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;min-width:3.3em;text-align:right;white-space:nowrap}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+.bar{height:6px;background:var(--fill);border-radius:3px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--blue);border-radius:3px}
+.bar i.over{background:var(--red)}
+.link{border:0;background:none;color:var(--blue);font:400 16px system-ui,sans-serif;cursor:pointer;min-height:44px;padding:0;white-space:nowrap}
+.link.red{color:var(--red)}
+input[type=date]{font:16px system-ui,sans-serif;border:0;background:var(--fill);color:var(--ink);border-radius:8px;min-height:36px;padding:0 8px}
+.warn{color:var(--red)}
+.chk{appearance:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--sep);margin:0;flex:none;cursor:pointer;display:grid;place-items:center}
+.chk:checked{background:var(--blue);border-color:var(--blue)}
+.chk:checked::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+label.row{cursor:pointer}
+.log time{color:var(--sec);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15px}
+@media(min-width:680px){
+.app{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:start;padding:16px 20px 40px;gap:20px}
+.timer{position:sticky;top:16px;height:calc(100svh - 32px);min-height:520px}
+.fig{height:auto}
+}
+@media(prefers-reduced-motion:no-preference){.ag .pulse{animation:p 1s ease-in-out infinite}.mic.on .ic{animation:p 1.4s ease-in-out infinite}}
+@keyframes p{50%{opacity:.45}}
+</style>
+</head>
+<body>
+<main class="app">
+<section class="timer" id="panel" aria-live="polite">
+<div class="tt"><h1>현상 타이머</h1><span id="sum"></span></div>
+<div class="fig" id="fig"><svg id="svg" aria-hidden="true"></svg>
+<div class="center"><div id="sname"></div><div id="big">7:00</div><div id="pill"></div></div></div>
+<div class="ctl"><button class="round" id="reset">처음으로</button><button id="skip">다음 단계 ›</button><button class="round" id="main">시작</button></div>
+</section>
+<div class="col">
+<div class="card now"><p id="lab"></p><p id="sub"></p><p id="chem"></p></div>
+<div class="group"><div class="card">
+<div class="row mic" id="mic"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="5" y="1" width="6" height="9" rx="3"/><path d="M3 7.5a5 5 0 0 0 10 0" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 12.5V15" stroke="currentColor" stroke-width="1.6"/></svg></span><span class="t"><span>음성 명령</span><small id="mics"></small></span><button class="sw" id="micb" role="switch" aria-checked="false" aria-label="음성 명령"></button></div>
+<div class="row"><span class="t"><small id="heard">"시작" · "멈춤" · "계속" · "다음" · "완료"</small></span></div>
+</div><p class="foot">손이 마른 상태에서 한 번 켜두면 그다음부터는 말로 진행돼요. "시작"은 단계가 끝난 뒤에 말하면 다음 단계로 넘어가 바로 시작해요.</p></div>
+<div class="group"><h2>공정</h2><div class="card steps" id="steps"></div></div>
+<fieldset id="setf">
+<div class="group"><h2>필름</h2><div class="card"><div class="seg" id="films"></div><div class="row"><span class="t"><small id="src"></small></span></div></div></div>
+<div class="group" style="margin-top:22px"><h2>시간</h2><div class="card" id="rows"></div><p class="foot">15초 단위로 조절해요. 정착은 클리어링 시간의 2배가 기준이에요.</p></div>
+<div class="group" style="margin-top:22px"><h2>옵션</h2><div class="card" id="opts"></div></div>
+</fieldset>
+<div class="group"><h2>시작 전 확인</h2><div class="card">
+<label class="row"><input type="checkbox" class="chk"><span class="t">약품 4종을 20°C 수조에 담가둠</span></label>
+<label class="row"><input type="checkbox" class="chk"><span class="t">XTOL에 리더 조각 담가 검게 변하는지 확인</span></label>
+<label class="row"><input type="checkbox" class="chk"><span class="t">정착액 클리어링 시간 확인</span></label>
+<label class="row"><input type="checkbox" class="chk"><span class="t">같은 필름끼리만 탱크에 넣음</span></label>
+<label class="row"><input type="checkbox" class="chk"><span class="t">음성 명령 켜고 "시작"이 인식되는지 시험</span></label>
+</div></div>
+<div class="group"><h2>약품 상태</h2><div class="card" id="chemv"></div><p class="foot">정착·정지 롤 수는 Ilford 안내(작업액 1L당 정착 약 24롤, 정지 약 15롤)를 500ml로 환산한 대략값이에요. 정착액은 클리어링 시간이 처음의 2배가 되면 교체하세요.</p></div>
+<div class="group"><h2>현상 기록</h2><div class="card log" id="log"></div><p class="foot"><button class="link red" id="clr">기록 지우기</button></p></div>
+</div>
+</main>
+<script>
+{
+const FILMS=[
+{id:'trix',name:'Tri-X 400',seg:'Tri-X',dev:420,fix:240,tmax:false,src:'라벨의 KODAK PROFESSIONAL TRI-X 400 행 · 20°C 소형 탱크 7:00'},
+{id:'tmy',name:'T-MAX 400',seg:'TMY 400',dev:390,fix:300,tmax:true,src:'라벨의 T-MAX 400 행 · 20°C 소형 탱크 6:30'},
+{id:'tmx',name:'T-MAX 100',seg:'TMX 100',dev:450,fix:300,tmax:true,src:'라벨의 KODAK PROFESSIONAL T-MAX 100 행 · 20°C 소형 탱크 7:30'},
+{id:'cus',name:'직접 입력',seg:'직접',dev:420,fix:300,tmax:false,src:'1:1 희석이나 다른 필름은 데이터시트 시간을 직접 넣으세요'}];
+const KEY='bw-dev-timer-v1';
+let mem={};
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return mem}};
+const D=load();
+const S=Object.assign({film:'trix',dev:{},fix:{},rolls:1,stop:30,flo:30,voice:true,vib:true},D.set||{});
+const C=Object.assign({xtolDate:'',xtolUsed:0,fixRolls:0,stopRolls:0},D.chem||{});
+const L=Array.isArray(D.log)?D.log:[];
+const save=()=>{const d={set:S,chem:C,log:L};mem=d;try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}};
+const $=id=>document.getElementById(id);
+const film=()=>FILMS.find(f=>f.id===S.film)||FILMS[0];
+const devT=()=>S.dev[S.film]??film().dev;
+const fixT=()=>S.fix[S.film]??film().fix;
+const fmt=s=>{s=Math.max(0,Math.ceil(s-1e-6));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function agit(dur,first,flen,txt,len){const a=[{at:0,len:flen,say:first}];for(let t=30;t<dur-8;t+=30)a.push({at:t,len:len,say:txt});return a}
+function build(){
+const f=film(),d=devT(),x=fixT();
+return [
+{k:'dev',name:'현상',chem:'XTOL 원액 500ml · 20°C',dur:d,ag:agit(d,'처음 5초 동안 5~7회 뒤집기',5,'5~7회 뒤집기',5),out:'현상 끝. 따라내세요'},
+{k:'stop',name:'정지',chem:'Ilfostop 1+19 · 25ml + 물 475ml',dur:S.stop,ag:[{at:0,len:S.stop,say:'천천히 계속 뒤집기'}],out:'정지 끝. 병에 회수하세요'},
+{k:'fix',name:'정착',chem:'Rapid Fixer 1+4 · 100ml + 물 400ml',dur:x,ag:agit(x,'처음 30초 동안 뒤집기',30,'4~5회 뒤집기',5),out:'정착 끝. 병에 회수하세요'},
+{k:'wash',name:'수세',chem:'20°C 물 · Ilford 방식',stages:[5,10,20].concat(f.tmax?[20,20]:[])},
+{k:'flo',name:'Photo-Flo',chem:'1+200 · 2.5ml + 증류수 500ml',dur:S.flo,ag:[{at:0,len:5,say:'한두 번만 살살, 거품 주의'}],out:'끝. 필름을 꺼내 거세요'},
+{k:'dry',name:'건조',chem:'먼지 없는 곳 · 아래쪽에 클립'}];
+}
+let R;
+function fresh(){R={steps:build(),i:0,st:'idle',t0:0,acc:0,fired:new Set(),wash:0,started:false,arm:0}}
+fresh();
+const el=()=>R.st==='run'?R.acc+(performance.now()-R.t0)/1000:R.acc;
+
+let ac=null,speakUntil=0;
+function audio(){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
+function beep(k){if(!ac)return;try{const n=k==='end'?3:k==='warn'?2:1;for(let j=0;j<n;j++){const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+j*.24;o.frequency.value=k==='end'?660:k==='ok'?1200:880;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.35,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.2);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.22)}}catch(e){}}
+function cue(t,k){
+if(S.vib)try{navigator.vibrate&&navigator.vibrate(k==='end'?[400,120,400]:k==='warn'?[150,80,150]:[220])}catch(e){}
+beep(k);
+if(S.voice)try{const u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';u.rate=1.05;speakUntil=performance.now()+t.length*190+900;u.onend=()=>{speakUntil=performance.now()+500};speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}
+}
+let wl=null;
+async function wake(){try{if('wakeLock' in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){wl=null}}
+
+function finish(){
+const s=R.steps[R.i];R.st='end';R.acc=s.dur;cue(s.out,'end');
+if(s.k==='dev'){C.xtolUsed++;L.unshift({d:Date.now(),film:film().name,rolls:S.rolls,dev:s.dur,fix:fixT()});if(L.length>50)L.pop()}
+if(s.k==='stop')C.stopRolls+=S.rolls;
+if(s.k==='fix')C.fixRolls+=S.rolls;
+save();side();
+}
+function next(){R.i=Math.min(R.i+1,R.steps.length-1);R.st='idle';R.acc=0;R.fired=new Set();R.wash=0;if(R.steps[R.i].k==='dry')cue('모든 공정이 끝났습니다','end')}
+function startStep(){R.st='run';R.t0=performance.now();R.acc=0;if(!R.started){R.started=true;wake();side()}}
+function pause(){if(R.st==='run'){R.acc=el();R.st='pause'}}
+function resume(){if(R.st==='pause'){R.t0=performance.now();R.st='run'}}
+function washDone(){const s=R.steps[R.i];if(!s.stages)return;if(R.wash<s.stages.length){R.wash++;if(R.wash===s.stages.length)cue('수세 끝','end');else beep('ok')}}
+function primary(){
+const s=R.steps[R.i];
+if(s.dur){if(R.st==='idle')startStep();else if(R.st==='run')pause();else if(R.st==='pause')resume();else next()}
+else if(s.stages){if(R.wash<s.stages.length)washDone();else next()}
+else{fresh();try{wl&&wl.release()}catch(e){}side()}
+}
+function command(c){
+const s=R.steps[R.i];
+if(c==='start'){
+if(s.dur&&R.st==='end')next();
+const t=R.steps[R.i];
+if(t.dur&&R.st==='idle')startStep();else if(R.st==='pause')resume();else if(t.stages&&R.wash>=t.stages.length){next();if(R.steps[R.i].dur)startStep()}
+}
+else if(c==='pause')pause();
+else if(c==='resume')resume();
+else if(c==='next'){if(s.k!=='dry')next()}
+else if(c==='done'){if(s.stages)washDone()}
+beep('ok');paint();
+}
+function tick(){
+const s=R.steps[R.i];
+if(R.st==='run'&&s.dur){
+const e=el();
+s.ag.forEach((c,j)=>{if(e>=c.at&&e<c.at+c.len&&!R.fired.has(j)){R.fired.add(j);cue(c.say,'ag')}});
+if(s.dur>=20&&e>=s.dur-10&&!R.fired.has('w')){R.fired.add('w');cue(s.k==='dev'?'10초 남았어요. 따라낼 준비':'10초 남았어요','warn')}
+if(e>=s.dur)finish();
+}
+paint();
+}
+
+const svg=$('svg'),fig=$('fig');
+function state(s,e){
+const cur=s.ag.find(c=>e>=c.at&&e<c.at+c.len);
+if(cur)return{ag:true,lab:cur.say,pill:'교반 '+Math.ceil(cur.at+cur.len-e)+'초'};
+if(s.dur-e<=10)return{lab:'따라낼 준비',pill:'곧 끝'};
+const nx=s.ag.find(c=>c.at>e);
+return{lab:'가만히 두기',pill:nx?'다음 교반 '+Math.ceil(nx.at-e)+'초':'대기'};
+}
+function draw(){
+const s=R.steps[R.i],W=fig.clientWidth,H=fig.clientHeight,cx=W/2,cy=H/2,R0=Math.min(W,H)/2-6;
+if(R0<40)return;
+const sw=Math.max(8,R0*.055),r=R0-sw-10,o=R0-3;
+const orange='var(--orange)',red='var(--red)',fill='var(--fill)',green='var(--green)';
+const seg=(a,b,rr,col,w,cap,cls)=>{const f=b-a;if(f>=.9999)return `<circle class="${cls||''}" cx="${cx}" cy="${cy}" r="${rr}" fill="none" style="stroke:${col}" stroke-width="${w}"/>`;if(f<=0)return'';const p=t=>{const g=-Math.PI/2+2*Math.PI*t;return(cx+rr*Math.cos(g)).toFixed(1)+' '+(cy+rr*Math.sin(g)).toFixed(1)};return `<path class="${cls||''}" d="M${p(a)}A${rr} ${rr} 0 ${f>.5?1:0} 1 ${p(b)}" fill="none" style="stroke:${col}" stroke-width="${w}" stroke-linecap="${cap||'round'}"/>`};
+let h=`<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" style="stroke:${fill}" stroke-width="${sw}"/>`;
+if(s.dur){
+const e=Math.min(el(),s.dur),cur=s.ag.find(c=>e>=c.at&&e<c.at+c.len);
+s.ag.forEach(c=>{h+=seg(c.at/s.dur,Math.max(c.at+c.len,c.at+s.dur*.006)/s.dur,o,red,5,'round',c===cur&&R.st==='run'?'pulse':'')});
+const rem=1-e/s.dur;
+if(rem>0)h+=seg(1-rem,1,r,R.st==='end'?green:orange,sw,'round');
+}else if(s.stages){const n=s.stages.length,gap=.02;s.stages.forEach((v,j)=>{h+=seg(j/n+gap,(j+1)/n-gap,r,j<R.wash?green:j===R.wash?orange:fill,sw,'round')})}
+else h+=seg(0,1,r,green,sw);
+svg.innerHTML=h;
+}
+const ro=new ResizeObserver(draw);ro.observe(fig);
+
+function paint(){
+const s=R.steps[R.i];
+$('sname').textContent=s.name;
+$('sum').textContent=film().name+' · '+S.rolls+'롤';
+$('chem').textContent=s.chem;
+const main=$('main');let lab='',sub='',big='',pill='',ag=false,end=false,mc='';
+if(s.dur){
+const e=el();big=fmt(s.dur-e);
+if(R.st==='idle'){lab='약품을 붓기 시작할 때 "시작"';sub=s.k==='dev'?'교반 '+s.ag.length+'회 예정 · 끝나기 10초 전에 알려드려요':'';pill='준비';main.textContent='시작'}
+else if(R.st==='end'){lab=s.out;big='0:00';sub='다음 약품을 부으며 "시작"';pill='완료';end=true;main.textContent='다음';mc='go'}
+else{const t=state(s,e);lab=t.lab;pill=R.st==='pause'?'일시정지됨':t.pill;sub=R.st==='pause'?'"계속"이라고 말하면 이어서 진행해요':'';ag=!!t.ag&&R.st==='run';main.textContent=R.st==='run'?'일시정지':'계속';mc=R.st==='run'?'pause':''}
+}else if(s.stages){
+const n=s.stages.length;
+if(R.wash<n){big=(R.wash+1)+'/'+n;lab='물 채우고 '+s.stages[R.wash]+'회 뒤집은 뒤 버리기';sub='끝나면 "완료"'+(R.wash>=3?' · T-MAX 추가 헹굼':'');pill=s.stages[R.wash]+'회';main.textContent='완료'}
+else{big='끝';lab='수세 완료';sub='Photo-Flo를 부으며 "시작"';pill='완료';end=true;main.textContent='다음';mc='go'}
+}else{big='끝';lab='걸어서 말리세요';sub='오늘 기록은 아래에 저장됐어요';pill='모든 공정 완료';end=true;main.textContent='새 현상'}
+main.className='round '+mc;
+$('big').textContent=big;$('lab').textContent=lab;$('sub').textContent=sub;$('pill').textContent=pill;
+$('panel').classList.toggle('ag',ag);$('panel').classList.toggle('end',end);
+document.querySelector('.now').classList.toggle('ag',ag);
+$('skip').disabled=s.k==='dry';
+$('reset').textContent=R.arm&&performance.now()-R.arm<3000?'한 번 더':'처음으로';
+$('steps').innerHTML=R.steps.map((x,j)=>{const c=j<R.i?'done':j===R.i?'cur':'';const v=x.dur?fmt(x.dur):x.stages?x.stages.length+'회':'';return `<div class="row ${c}"><span class="st ${c}">${c==='done'?'<svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6.5l2.5 2.5L10 3.5" fill="none" stroke="#fff" stroke-width="2"/></svg>':''}</span><span class="t"><span>${x.name}</span><small>${x.chem}</small></span><span class="v">${v}</span></div>`}).join('');
+draw();
+}
+$('main').onclick=()=>{audio();primary();paint()};
+$('skip').onclick=()=>{if(R.st==='run')R.acc=el();next();paint()};
+$('reset').onclick=()=>{if(!R.started||(R.arm&&performance.now()-R.arm<3000)){fresh();side()}else R.arm=performance.now();paint()};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&R.started)wake()});
+
+/* voice commands (Chrome built-in speech recognition) */
+const CMD=[['pause',/멈춰|멈춤|잠깐|스톱/],['resume',/계속|재개/],['start',/시작|스타트/],['next',/다음/],['done',/완료|됐어|다 했어/]];
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,want=false,listening=false,used=false,last={c:'',t:0},denied=false;
+function paintMic(){
+const b=$('micb'),st=$('mics');
+$('mic').classList.toggle('on',listening);
+b.setAttribute('aria-checked',String(want));
+if(!SR){b.disabled=true;st.textContent='이 브라우저는 음성 인식을 지원하지 않아요';return}
+st.textContent=denied?'마이크 권한이 꺼져 있어요 · 크롬 사이트 설정에서 허용':listening?'듣는 중':want?'다시 켜는 중…':'꺼짐';
+}
+function heard(text,fin){
+const t=String(text||'').replace(/\s+/g,'');
+if(t)$('heard').textContent='들은 말: "'+String(text).trim().slice(-40)+'"';
+if(!used&&performance.now()>speakUntil){
+for(const [c,re] of CMD){if(re.test(t)){if(!(last.c===c&&performance.now()-last.t<2500)){last={c,t:performance.now()};command(c)}used=true;break}}
+}
+if(fin)used=false;
+}
+function startRec(){
+if(!SR||listening)return;
+try{
+rec=new SR();rec.lang='ko-KR';rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
+rec.onstart=()=>{listening=true;paintMic()};
+rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];heard(r[0].transcript,r.isFinal)}};
+rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){denied=true;want=false}paintMic()};
+rec.onend=()=>{listening=false;used=false;if(want&&!denied&&document.visibilityState==='visible')setTimeout(()=>{if(want&&!listening)startRec()},250);paintMic()};
+rec.start();
+}catch(e){paintMic()}
+}
+$('micb').onclick=()=>{audio();if(!SR)return;if(want){want=false;try{rec&&rec.stop()}catch(e){}}else{want=true;denied=false;startRec()}paintMic()};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&want&&!listening)startRec()});
+paintMic();
+
+function stp(id,label,v,lock){return `<div class="row"><span class="t">${label}</span><span class="num">${fmt(v)}</span><span class="stp"><button data-a="${id}" data-d="-15" aria-label="${label} 15초 줄이기"${lock}>−</button><button data-a="${id}" data-d="15" aria-label="${label} 15초 늘리기"${lock}>+</button></span></div>`}
+function side(){
+const f=film(),lock=R.started?' disabled':'';
+$('films').innerHTML=FILMS.map(x=>`<button data-a="film" data-v="${x.id}" aria-pressed="${x.id===S.film}"${lock}>${x.seg}</button>`).join('');
+$('src').textContent=f.src;
+$('rows').innerHTML=stp('dev','현상',devT(),lock)+stp('fix','정착',fixT(),lock)+stp('stop','정지',S.stop,lock)+stp('flo','Photo-Flo',S.flo,lock);
+$('opts').innerHTML=`<div class="row"><span class="t">롤 수<small>Jobo 1520 최대 2롤 · 같은 필름끼리</small></span><span class="seg sm">${[1,2].map(n=>`<button data-a="rolls" data-v="${n}" aria-pressed="${S.rolls===n}"${lock}>${n}롤</button>`).join('')}</span></div>`
++`<div class="row"><span class="t">음성 안내</span><button class="sw" data-a="voice" role="switch" aria-checked="${S.voice}" aria-label="음성 안내"></button></div>`
++`<div class="row"><span class="t">진동</span><button class="sw" data-a="vib" role="switch" aria-checked="${S.vib}" aria-label="진동"></button></div>`;
+const days=C.xtolDate?Math.floor((Date.now()-new Date(C.xtolDate+'T00:00').getTime())/864e5):null;
+const meter=(t,sub,u,cap,unit,btn)=>`<div class="row"><span class="t"><span>${t}</span><small>${sub}</small><span class="bar"><i class="${u>=cap?'over':''}" style="width:${Math.min(100,u/cap*100)}%"></i></span></span><span class="v">${u}/${cap}${unit}</span><button class="link" data-a="${btn}">새로 만듦</button></div>`;
+$('chemv').innerHTML=meter('XTOL 원액 5L',days===null?'조제일을 아래에 넣어주세요':'<span class="'+(days>150?'warn':'')+'">조제 '+days+'일째 · 약 180일 보관</span>',C.xtolUsed,10,'회','newx')
++`<div class="row"><span class="t">조제일</span><input type="date" id="xd" value="${esc(C.xtolDate)}" aria-label="XTOL 조제일"></div>`
++meter('정착액 500ml','Rapid Fixer 1+4',C.fixRolls,12,'롤','newf')
++meter('정지액 500ml','Ilfostop 1+19',C.stopRolls,7,'롤','news');
+$('log').innerHTML=L.length?L.map(x=>{const t=new Date(x.d);return `<div class="row"><time>${t.getMonth()+1}/${t.getDate()} ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}</time><span class="t"><span>${esc(x.film)} · ${esc(x.rolls)}롤</span><small>현상 ${fmt(+x.dev||0)} · 정착 ${fmt(+x.fix||0)}</small></span></div>`}).join(''):'<div class="row"><span class="t"><small>첫 현상이 끝나면 여기에 기록돼요</small></span></div>';
+const xd=$('xd');xd.onchange=()=>{C.xtolDate=xd.value;save();side()};
+}
+document.querySelector('.col').addEventListener('click',ev=>{
+const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a;
+if(a==='film')S.film=b.dataset.v;
+else if(a==='dev'||a==='fix'){const o=a==='dev'?S.dev:S.fix,cur=a==='dev'?devT():fixT();o[S.film]=Math.max(30,cur+ +b.dataset.d)}
+else if(a==='stop')S.stop=Math.max(10,S.stop+ +b.dataset.d);
+else if(a==='flo')S.flo=Math.max(15,S.flo+ +b.dataset.d);
+else if(a==='rolls')S.rolls=+b.dataset.v;
+else if(a==='voice')S.voice=!S.voice;
+else if(a==='vib')S.vib=!S.vib;
+else if(a==='newx'){const t=new Date();C.xtolDate=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');C.xtolUsed=0}
+else if(a==='newf')C.fixRolls=0;
+else if(a==='news')C.stopRolls=0;
+else return;
+save();side();if(!R.started)R.steps=build();paint();
+});
+let clrArm=0;
+$('clr').onclick=()=>{if(performance.now()-clrArm<3000){L.length=0;save();side();$('clr').textContent='기록 지우기'}else{clrArm=performance.now();$('clr').textContent='한 번 더 누르면 삭제'}};
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+side();paint();setInterval(tick,200);
+if('serviceWorker' in navigator)window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})});
+}
+</script>
+</body>
+</html>
