@@ -122,11 +122,11 @@ label.row{cursor:pointer}
 <div class="group"><h2>공정</h2><div class="card steps" id="steps"></div></div>
 <fieldset id="setf">
 <div class="group"><h2>필름</h2><div class="card"><div class="seg" id="films"></div><div class="row"><span class="t"><small id="src"></small></span></div></div></div>
-<div class="group" style="margin-top:22px"><h2>시간</h2><div class="card" id="rows"></div><p class="foot">15초 단위로 조절해요. 정착은 클리어링 시간의 2배가 기준이에요.</p></div>
+<div class="group" style="margin-top:22px"><h2>시간</h2><div class="card" id="rows"></div><p class="foot">온도를 입력하면 현상 시간이 라벨의 20°C·24°C 값 사이 비율로 자동 계산돼요. ±는 20°C 기준 시간을 조절해요. 정착은 클리어링 시간의 2배가 기준이에요.</p></div>
 <div class="group" style="margin-top:22px"><h2>옵션</h2><div class="card" id="opts"></div></div>
 </fieldset>
 <div class="group"><h2>시작 전 확인</h2><div class="card">
-<label class="row"><input type="checkbox" class="chk"><span class="t">약품 4종을 20°C 수조에 담가둠</span></label>
+<label class="row"><input type="checkbox" class="chk"><span class="t">XTOL 온도를 재서 앱에 입력</span></label>
 <label class="row"><input type="checkbox" class="chk"><span class="t">XTOL에 리더 조각 담가 검게 변하는지 확인</span></label>
 <label class="row"><input type="checkbox" class="chk"><span class="t">정착액 클리어링 시간 확인</span></label>
 <label class="row"><input type="checkbox" class="chk"><span class="t">같은 필름끼리만 탱크에 넣음</span></label>
@@ -139,21 +139,24 @@ label.row{cursor:pointer}
 <script>
 {
 const FILMS=[
-{id:'trix',name:'Tri-X 400',seg:'Tri-X',dev:420,fix:240,tmax:false,src:'라벨의 KODAK PROFESSIONAL TRI-X 400 행 · 20°C 소형 탱크 7:00'},
-{id:'tmy',name:'T-MAX 400',seg:'TMY 400',dev:390,fix:300,tmax:true,src:'라벨의 T-MAX 400 행 · 20°C 소형 탱크 6:30'},
-{id:'tmx',name:'T-MAX 100',seg:'TMX 100',dev:450,fix:300,tmax:true,src:'라벨의 KODAK PROFESSIONAL T-MAX 100 행 · 20°C 소형 탱크 7:30'},
-{id:'cus',name:'직접 입력',seg:'직접',dev:420,fix:300,tmax:false,src:'1:1 희석이나 다른 필름은 데이터시트 시간을 직접 넣으세요'}];
+{id:'trix',name:'Tri-X 400',seg:'Tri-X',r24:4.75/7,dev:420,fix:240,tmax:false,src:'라벨의 KODAK PROFESSIONAL TRI-X 400 행 · 20°C 소형 탱크 7:00'},
+{id:'tmy',name:'T-MAX 400',seg:'TMY 400',r24:4.5/6.5,dev:390,fix:300,tmax:true,src:'라벨의 T-MAX 400 행 · 20°C 소형 탱크 6:30'},
+{id:'tmx',name:'T-MAX 100',seg:'TMX 100',r24:5/7.5,dev:450,fix:300,tmax:true,src:'라벨의 KODAK PROFESSIONAL T-MAX 100 행 · 20°C 소형 탱크 7:30'},
+{id:'cus',name:'직접 입력',seg:'직접',r24:0.68,dev:420,fix:300,tmax:false,src:'1:1 희석이나 다른 필름은 데이터시트 시간을 직접 넣으세요'}];
 const KEY='bw-dev-timer-v1';
 let mem={};
 const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return mem}};
 const D=load();
-const S=Object.assign({film:'trix',dev:{},fix:{},rolls:1,stop:30,flo:30,voice:true,vib:true},D.set||{});
+const S=Object.assign({film:'trix',temp:20,dev:{},fix:{},rolls:1,stop:30,flo:30,voice:true,vib:true},D.set||{});
 const C=Object.assign({xtolDate:'',xtolUsed:0,fixRolls:0,stopRolls:0},D.chem||{});
 const L=Array.isArray(D.log)?D.log:[];
 const save=()=>{const d={set:S,chem:C,log:L};mem=d;try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}};
 const $=id=>document.getElementById(id);
 const film=()=>FILMS.find(f=>f.id===S.film)||FILMS[0];
-const devT=()=>S.dev[S.film]??film().dev;
+const devBase=()=>S.dev[S.film]??film().dev;
+const tf=()=>Math.pow(film().r24,((+S.temp||20)-20)/4);
+const devT=()=>Math.round(devBase()*tf()/5)*5;
+const tc=()=>(+S.temp||20).toFixed(1).replace('.0','')+'°C';
 const fixT=()=>S.fix[S.film]??film().fix;
 const fmt=s=>{s=Math.max(0,Math.ceil(s-1e-6));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -162,7 +165,7 @@ function agit(dur,first,flen,txt,len){const a=[{at:0,len:flen,say:first}];for(le
 function build(){
 const f=film(),d=devT(),x=fixT();
 return [
-{k:'dev',name:'현상',chem:'XTOL 원액 500ml · 20°C',dur:d,ag:agit(d,'처음 5초 동안 5~7회 뒤집기',5,'5~7회 뒤집기',5),out:'현상 끝. 따라내세요'},
+{k:'dev',name:'현상',chem:'XTOL 원액 500ml · '+tc(),dur:d,ag:agit(d,'처음 5초 동안 5~7회 뒤집기',5,'5~7회 뒤집기',5),out:'현상 끝. 따라내세요'},
 {k:'stop',name:'정지',chem:'Ilfostop 1+19 · 25ml + 물 475ml',dur:S.stop,ag:[{at:0,len:S.stop,say:'천천히 계속 뒤집기'}],out:'정지 끝. 병에 회수하세요'},
 {k:'fix',name:'정착',chem:'Rapid Fixer 1+4 · 100ml + 물 400ml',dur:x,ag:agit(x,'처음 30초 동안 뒤집기',30,'4~5회 뒤집기',5),out:'정착 끝. 병에 회수하세요'},
 {k:'wash',name:'수세',chem:'20°C 물 · Ilford 방식',stages:[5,10,20].concat(f.tmax?[20,20]:[])},
@@ -188,7 +191,7 @@ async function wake(){try{if('wakeLock' in navigator&&!wl){wl=await navigator.wa
 
 function finish(){
 const s=R.steps[R.i];R.st='end';R.acc=s.dur;cue(s.out,'end');
-if(s.k==='dev'){C.xtolUsed++;L.unshift({d:Date.now(),film:film().name,rolls:S.rolls,dev:s.dur,fix:fixT()});if(L.length>50)L.pop()}
+if(s.k==='dev'){C.xtolUsed++;L.unshift({d:Date.now(),film:film().name,rolls:S.rolls,dev:s.dur,fix:fixT(),temp:+S.temp||20});if(L.length>50)L.pop()}
 if(s.k==='stop')C.stopRolls+=S.rolls;
 if(s.k==='fix')C.fixRolls+=S.rolls;
 save();side();
@@ -257,7 +260,7 @@ const ro=new ResizeObserver(draw);ro.observe(fig);
 function paint(){
 const s=R.steps[R.i];
 $('sname').textContent=s.name;
-$('sum').textContent=film().name+' · '+S.rolls+'롤';
+$('sum').textContent=film().name+' · '+S.rolls+'롤 · '+tc();
 $('chem').textContent=s.chem;
 const main=$('main');let lab='',sub='',big='',pill='',ag=false,end=false,mc='';
 if(s.dur){
@@ -321,12 +324,14 @@ $('micb').onclick=()=>{audio();if(!SR)return;want=!want;if(want)denied=false;syn
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncRec()});
 paintMic();
 
-function stp(id,label,v,lock){return `<div class="row"><span class="t">${label}</span><span class="num">${fmt(v)}</span><span class="stp"><button data-a="${id}" data-d="-15" aria-label="${label} 15초 줄이기"${lock}>−</button><button data-a="${id}" data-d="15" aria-label="${label} 15초 늘리기"${lock}>+</button></span></div>`}
+function stp(id,label,v,lock,sub){return `<div class="row"><span class="t">${label}${sub?'<small>'+sub+'</small>':''}</span><span class="num">${fmt(v)}</span><span class="stp"><button data-a="${id}" data-d="-15" aria-label="${label} 15초 줄이기"${lock}>−</button><button data-a="${id}" data-d="15" aria-label="${label} 15초 늘리기"${lock}>+</button></span></div>`}
 function side(){
 const f=film(),lock=R.started?' disabled':'';
 $('films').innerHTML=FILMS.map(x=>`<button data-a="film" data-v="${x.id}" aria-pressed="${x.id===S.film}"${lock}>${x.seg}</button>`).join('');
 $('src').textContent=f.src;
-$('rows').innerHTML=stp('dev','현상',devT(),lock)+stp('fix','정착',fixT(),lock)+stp('stop','정지',S.stop,lock)+stp('flo','Photo-Flo',S.flo,lock);
+const dv=devT(),short=dv<300;
+$('rows').innerHTML=`<div class="row"><span class="t">현상액 온도<small>XTOL을 재서 입력 · 18~24°C</small></span><span class="num">${tc()}</span><span class="stp"><button data-a="temp" data-d="-0.5" aria-label="온도 0.5도 낮추기"${lock}>−</button><button data-a="temp" data-d="0.5" aria-label="온도 0.5도 높이기"${lock}>+</button></span></div>`
++stp('dev','현상',dv,lock,(+S.temp||20)===20?'20°C 기준 시간 · ± 15초로 조절':'<span class="'+(short?'warn':'')+'">20°C 기준 '+fmt(devBase())+'에서 자동 계산'+(short?' · 5분 미만이라 얼룩 위험, 온도를 낮추세요':'')+'</span>')+stp('fix','정착',fixT(),lock)+stp('stop','정지',S.stop,lock)+stp('flo','Photo-Flo',S.flo,lock);
 $('opts').innerHTML=`<div class="row"><span class="t">롤 수<small>Jobo 1520 최대 2롤 · 같은 필름끼리</small></span><span class="seg sm">${[1,2].map(n=>`<button data-a="rolls" data-v="${n}" aria-pressed="${S.rolls===n}"${lock}>${n}롤</button>`).join('')}</span></div>`
 +`<div class="row"><span class="t">음성 안내</span><button class="sw" data-a="voice" role="switch" aria-checked="${S.voice}" aria-label="음성 안내"></button></div>`
 +`<div class="row"><span class="t">진동</span><button class="sw" data-a="vib" role="switch" aria-checked="${S.vib}" aria-label="진동"></button></div>`;
@@ -336,13 +341,15 @@ $('chemv').innerHTML=meter('XTOL 원액 5L',days===null?'조제일을 아래에 
 +`<div class="row"><span class="t">조제일</span><input type="date" id="xd" value="${esc(C.xtolDate)}" aria-label="XTOL 조제일"></div>`
 +meter('정착액 500ml','Rapid Fixer 1+4',C.fixRolls,12,'롤','newf')
 +meter('정지액 500ml','Ilfostop 1+19',C.stopRolls,7,'롤','news');
-$('log').innerHTML=L.length?L.map(x=>{const t=new Date(x.d);return `<div class="row"><time>${t.getMonth()+1}/${t.getDate()} ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}</time><span class="t"><span>${esc(x.film)} · ${esc(x.rolls)}롤</span><small>현상 ${fmt(+x.dev||0)} · 정착 ${fmt(+x.fix||0)}</small></span></div>`}).join(''):'<div class="row"><span class="t"><small>첫 현상이 끝나면 여기에 기록돼요</small></span></div>';
+$('log').innerHTML=L.length?L.map(x=>{const t=new Date(x.d);return `<div class="row"><time>${t.getMonth()+1}/${t.getDate()} ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}</time><span class="t"><span>${esc(x.film)} · ${esc(x.rolls)}롤</span><small>${x.temp?esc(x.temp)+'°C · ':''}현상 ${fmt(+x.dev||0)} · 정착 ${fmt(+x.fix||0)}</small></span></div>`}).join(''):'<div class="row"><span class="t"><small>첫 현상이 끝나면 여기에 기록돼요</small></span></div>';
 const xd=$('xd');xd.onchange=()=>{C.xtolDate=xd.value;save();side()};
 }
 document.querySelector('.col').addEventListener('click',ev=>{
 const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a;
 if(a==='film')S.film=b.dataset.v;
-else if(a==='dev'||a==='fix'){const o=a==='dev'?S.dev:S.fix,cur=a==='dev'?devT():fixT();o[S.film]=Math.max(30,cur+ +b.dataset.d)}
+else if(a==='dev'){S.dev[S.film]=Math.max(30,devBase()+Math.round(+b.dataset.d/tf()))}
+else if(a==='fix'){S.fix[S.film]=Math.max(30,fixT()+ +b.dataset.d)}
+else if(a==='temp')S.temp=Math.min(24,Math.max(18,Math.round(((+S.temp||20)+ +b.dataset.d)*2)/2));
 else if(a==='stop')S.stop=Math.max(10,S.stop+ +b.dataset.d);
 else if(a==='flo')S.flo=Math.max(15,S.flo+ +b.dataset.d);
 else if(a==='rolls')S.rolls=+b.dataset.v;
