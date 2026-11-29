@@ -78,6 +78,8 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-o
 .seg button{border:0;background:none;border-radius:7px;min-height:36px;font:500 14px system-ui,sans-serif;color:var(--ink);cursor:pointer;padding:0 4px;white-space:nowrap}
 .seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:600}
 .seg.sm{margin:0;width:140px}
+.seg button:disabled{opacity:.35;cursor:default}
+#lockmsg{color:var(--orange);font-weight:600}
 .stp{display:flex;background:var(--fill);border-radius:9px;flex:none}
 .stp button{border:0;background:none;width:46px;min-height:34px;font:400 22px/1 system-ui,sans-serif;color:var(--ink);cursor:pointer}
 .stp button+button{border-left:1px solid var(--sep)}
@@ -121,7 +123,7 @@ label.row{cursor:pointer}
 </div><p class="foot">손이 마른 상태에서 한 번 켜두면 공정과 공정 사이에만 듣고, 타이머가 도는 동안에는 쉬어요. 단계가 끝난 뒤 "시작"이라고 하면 다음 단계로 넘어가 바로 시작해요. 일시정지는 버튼으로 해주세요.</p></div>
 <div class="group"><h2>공정</h2><div class="card steps" id="steps"></div></div>
 <fieldset id="setf">
-<div class="group"><h2>필름</h2><div class="card"><div class="seg" id="films"></div><div class="row"><span class="t"><small id="src"></small></span></div></div></div>
+<div class="group"><h2>필름</h2><div class="card"><div class="seg" id="films"></div><div class="row"><span class="t"><small id="src"></small></span></div></div><p class="foot" id="lockmsg" hidden>공정이 진행 중이라 설정을 바꿀 수 없어요. 처음으로를 두 번 누르면 초기화돼요.</p></div>
 <div class="group" style="margin-top:22px"><h2>시간</h2><div class="card" id="rows"></div><p class="foot">온도를 입력하면 현상 시간이 라벨의 20°C·24°C 값 사이 비율로 자동 계산돼요. ±는 20°C 기준 시간을 조절해요. 정착은 클리어링 시간의 2배가 기준이에요.</p></div>
 <div class="group" style="margin-top:22px"><h2>옵션</h2><div class="card" id="opts"></div></div>
 </fieldset>
@@ -175,6 +177,8 @@ return [
 let R;
 function fresh(){R={steps:build(),i:0,st:'idle',t0:0,acc:0,fired:new Set(),wash:0,started:false,arm:0}}
 fresh();
+const locked=()=>R.started&&!(R.i===0&&R.st==='idle');
+let lastLock=null;
 const el=()=>R.st==='run'?R.acc+(performance.now()-R.t0)/1000:R.acc;
 
 let ac=null,speakUntil=0;
@@ -280,6 +284,7 @@ document.querySelector('.now').classList.toggle('ag',ag);
 $('skip').disabled=s.k==='dry';
 $('reset').textContent=R.arm&&performance.now()-R.arm<3000?'한 번 더':'처음으로';
 $('steps').innerHTML=R.steps.map((x,j)=>{const c=j<R.i?'done':j===R.i?'cur':'';const v=x.dur?fmt(x.dur):x.stages?x.stages.length+'회':'';return `<div class="row ${c}"><span class="st ${c}">${c==='done'?'<svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6.5l2.5 2.5L10 3.5" fill="none" stroke="#fff" stroke-width="2"/></svg>':''}</span><span class="t"><span>${x.name}</span></span><span class="v">${v}</span></div>`}).join('');
+if(locked()!==lastLock)side();
 draw();
 if(typeof syncRec==='function'){syncRec();paintMic()}
 }
@@ -326,7 +331,7 @@ paintMic();
 
 function stp(id,label,v,lock,sub){return `<div class="row"><span class="t">${label}${sub?'<small>'+sub+'</small>':''}</span><span class="num">${fmt(v)}</span><span class="stp"><button data-a="${id}" data-d="-15" aria-label="${label} 15초 줄이기"${lock}>−</button><button data-a="${id}" data-d="15" aria-label="${label} 15초 늘리기"${lock}>+</button></span></div>`}
 function side(){
-const f=film(),lock=R.started?' disabled':'';
+const f=film(),lk=locked(),lock=lk?' disabled':'';lastLock=lk;$('lockmsg').hidden=!lk;
 $('films').innerHTML=FILMS.map(x=>`<button data-a="film" data-v="${x.id}" aria-pressed="${x.id===S.film}"${lock}>${x.seg}</button>`).join('');
 $('src').textContent=f.src;
 const dv=devT(),short=dv<300;
@@ -359,7 +364,7 @@ else if(a==='newx'){const t=new Date();C.xtolDate=t.getFullYear()+'-'+String(t.g
 else if(a==='newf')C.fixRolls=0;
 else if(a==='news')C.stopRolls=0;
 else return;
-save();side();if(!R.started)R.steps=build();paint();
+save();if(!locked())R.steps=build();side();paint();
 });
 let clrArm=0;
 $('clr').onclick=()=>{if(performance.now()-clrArm<3000){L.length=0;save();side();$('clr').textContent='기록 지우기'}else{clrArm=performance.now();$('clr').textContent='한 번 더 누르면 삭제'}};
