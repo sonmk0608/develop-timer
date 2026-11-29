@@ -150,6 +150,7 @@ let mem={};
 const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||{}}catch(e){return mem}};
 const D=load();
 const S=Object.assign({film:'trix',temp:20,dev:{},fix:{},rolls:1,stop:30,flo:30,voice:true,vib:true},D.set||{});
+if(S.mig!==2){S.dev={};S.mig=2;try{localStorage.setItem(KEY,JSON.stringify({set:S,chem:D.chem||{},log:D.log||[]}))}catch(e){}}
 const C=Object.assign({xtolDate:'',xtolUsed:0,fixRolls:0,stopRolls:0},D.chem||{});
 const L=Array.isArray(D.log)?D.log:[];
 const save=()=>{const d={set:S,chem:C,log:L};mem=d;try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}};
@@ -336,7 +337,7 @@ $('films').innerHTML=FILMS.map(x=>`<button data-a="film" data-v="${x.id}" aria-p
 $('src').textContent=f.src;
 const dv=devT(),short=dv<300;
 $('rows').innerHTML=`<div class="row"><span class="t">현상액 온도<small>XTOL을 재서 입력 · 18~24°C</small></span><span class="num">${tc()}</span><span class="stp"><button data-a="temp" data-d="-0.5" aria-label="온도 0.5도 낮추기"${lock}>−</button><button data-a="temp" data-d="0.5" aria-label="온도 0.5도 높이기"${lock}>+</button></span></div>`
-+stp('dev','현상',dv,lock,(+S.temp||20)===20?'20°C 기준 시간 · ± 15초로 조절':'<span class="'+(short?'warn':'')+'">20°C 기준 '+fmt(devBase())+'에서 자동 계산'+(short?' · 5분 미만이라 얼룩 위험, 온도를 낮추세요':'')+'</span>')+stp('fix','정착',fixT(),lock)+stp('stop','정지',S.stop,lock)+stp('flo','Photo-Flo',S.flo,lock);
++stp('dev','현상',dv,lock,(S.dev[S.film]!=null&&S.dev[S.film]!==f.dev?'라벨 '+fmt(f.dev)+' → 조절됨 '+fmt(devBase())+' (20°C) · <button class="link" data-a="devreset"'+lock+'>기본값으로</button>':(+S.temp||20)===20?'라벨 기본 시간 (20°C)':'')+((+S.temp||20)===20?'':'<span class="'+(short?'warn':'')+'">'+tc()+'에 맞춰 자동 계산'+(short?' · 5분 미만이라 얼룩 위험, 온도를 낮추세요':'')+'</span>'))+stp('fix','정착',fixT(),lock,f.tmax?'T-MAX는 정착이 느려 5:00':'Tri-X 기본 4:00')+stp('stop','정지',S.stop,lock)+stp('flo','Photo-Flo',S.flo,lock);
 $('opts').innerHTML=`<div class="row"><span class="t">롤 수<small>Jobo 1520 최대 2롤 · 같은 필름끼리</small></span><span class="seg sm">${[1,2].map(n=>`<button data-a="rolls" data-v="${n}" aria-pressed="${S.rolls===n}"${lock}>${n}롤</button>`).join('')}</span></div>`
 +`<div class="row"><span class="t">음성 안내</span><button class="sw" data-a="voice" role="switch" aria-checked="${S.voice}" aria-label="음성 안내"></button></div>`
 +`<div class="row"><span class="t">진동</span><button class="sw" data-a="vib" role="switch" aria-checked="${S.vib}" aria-label="진동"></button></div>`;
@@ -354,6 +355,7 @@ const b=ev.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset
 if(a==='film')S.film=b.dataset.v;
 else if(a==='dev'){S.dev[S.film]=Math.max(30,devBase()+Math.round(+b.dataset.d/tf()))}
 else if(a==='fix'){S.fix[S.film]=Math.max(30,fixT()+ +b.dataset.d)}
+else if(a==='devreset')delete S.dev[S.film];
 else if(a==='temp')S.temp=Math.min(24,Math.max(18,Math.round(((+S.temp||20)+ +b.dataset.d)*2)/2));
 else if(a==='stop')S.stop=Math.max(10,S.stop+ +b.dataset.d);
 else if(a==='flo')S.flo=Math.max(15,S.flo+ +b.dataset.d);
