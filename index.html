@@ -117,8 +117,8 @@ label.row{cursor:pointer}
 <div class="card now"><p id="lab"></p><p id="sub"></p><p id="chem"></p></div>
 <div class="group"><div class="card">
 <div class="row mic" id="mic"><span class="ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="5" y="1" width="6" height="9" rx="3"/><path d="M3 7.5a5 5 0 0 0 10 0" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 12.5V15" stroke="currentColor" stroke-width="1.6"/></svg></span><span class="t"><span>음성 명령</span><small id="mics"></small></span><button class="sw" id="micb" role="switch" aria-checked="false" aria-label="음성 명령"></button></div>
-<div class="row"><span class="t"><small id="heard">"시작" · "멈춤" · "계속" · "다음" · "완료"</small></span></div>
-</div><p class="foot">손이 마른 상태에서 한 번 켜두면 그다음부터는 말로 진행돼요. "시작"은 단계가 끝난 뒤에 말하면 다음 단계로 넘어가 바로 시작해요.</p></div>
+<div class="row"><span class="t"><small id="heard">"시작" · "계속" · "다음" · "완료"</small></span></div>
+</div><p class="foot">손이 마른 상태에서 한 번 켜두면 공정과 공정 사이에만 듣고, 타이머가 도는 동안에는 쉬어요. 단계가 끝난 뒤 "시작"이라고 하면 다음 단계로 넘어가 바로 시작해요. 일시정지는 버튼으로 해주세요.</p></div>
 <div class="group"><h2>공정</h2><div class="card steps" id="steps"></div></div>
 <fieldset id="setf">
 <div class="group"><h2>필름</h2><div class="card"><div class="seg" id="films"></div><div class="row"><span class="t"><small id="src"></small></span></div></div></div>
@@ -182,6 +182,7 @@ if(S.vib)try{navigator.vibrate&&navigator.vibrate(k==='end'?[400,120,400]:k==='w
 beep(k);
 if(S.voice)try{const u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';u.rate=1.05;speakUntil=performance.now()+t.length*190+900;u.onend=()=>{speakUntil=performance.now()+500};speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}
 }
+function buzz(){if(S.vib)try{navigator.vibrate&&navigator.vibrate(300)}catch(e){}}
 let wl=null;
 async function wake(){try{if('wakeLock' in navigator&&!wl){wl=await navigator.wakeLock.request('screen');wl.addEventListener('release',()=>{wl=null})}}catch(e){wl=null}}
 
@@ -220,7 +221,7 @@ function tick(){
 const s=R.steps[R.i];
 if(R.st==='run'&&s.dur){
 const e=el();
-s.ag.forEach((c,j)=>{if(e>=c.at&&e<c.at+c.len&&!R.fired.has(j)){R.fired.add(j);cue(c.say,'ag')}});
+s.ag.forEach((c,j)=>{if(e>=c.at&&e<c.at+c.len&&!R.fired.has(j)){R.fired.add(j);buzz()}});
 if(s.dur>=20&&e>=s.dur-10&&!R.fired.has('w')){R.fired.add('w');cue(s.k==='dev'?'10초 남았어요. 따라낼 준비':'10초 남았어요','warn')}
 if(e>=s.dur)finish();
 }
@@ -277,6 +278,7 @@ $('skip').disabled=s.k==='dry';
 $('reset').textContent=R.arm&&performance.now()-R.arm<3000?'한 번 더':'처음으로';
 $('steps').innerHTML=R.steps.map((x,j)=>{const c=j<R.i?'done':j===R.i?'cur':'';const v=x.dur?fmt(x.dur):x.stages?x.stages.length+'회':'';return `<div class="row ${c}"><span class="st ${c}">${c==='done'?'<svg width="12" height="12" viewBox="0 0 12 12"><path d="M2 6.5l2.5 2.5L10 3.5" fill="none" stroke="#fff" stroke-width="2"/></svg>':''}</span><span class="t"><span>${x.name}</span><small>${x.chem}</small></span><span class="v">${v}</span></div>`}).join('');
 draw();
+if(typeof syncRec==='function'){syncRec();paintMic()}
 }
 $('main').onclick=()=>{audio();primary();paint()};
 $('skip').onclick=()=>{if(R.st==='run')R.acc=el();next();paint()};
@@ -287,12 +289,14 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 const CMD=[['pause',/멈춰|멈춤|잠깐|스톱/],['resume',/계속|재개/],['start',/시작|스타트/],['next',/다음/],['done',/완료|됐어|다 했어/]];
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let rec=null,want=false,listening=false,used=false,last={c:'',t:0},denied=false;
+const allowed=()=>R.st!=='run'&&R.steps[R.i].k!=='dry';
+function syncRec(){if(!SR)return;if(want&&!denied&&allowed()&&!listening&&document.visibilityState==='visible')startRec();else if((!want||!allowed())&&listening){try{rec&&rec.stop()}catch(e){}}}
 function paintMic(){
 const b=$('micb'),st=$('mics');
 $('mic').classList.toggle('on',listening);
 b.setAttribute('aria-checked',String(want));
 if(!SR){b.disabled=true;st.textContent='이 브라우저는 음성 인식을 지원하지 않아요';return}
-st.textContent=denied?'마이크 권한이 꺼져 있어요 · 크롬 사이트 설정에서 허용':listening?'듣는 중':want?'다시 켜는 중…':'꺼짐';
+st.textContent=denied?'마이크 권한이 꺼져 있어요 · 크롬 사이트 설정에서 허용':!want?'꺼짐':listening?'듣는 중':!allowed()?'공정 중에는 쉬는 중 · 끝나면 다시 들어요':'켜는 중…';
 }
 function heard(text,fin){
 const t=String(text||'').replace(/\s+/g,'');
@@ -303,18 +307,18 @@ for(const [c,re] of CMD){if(re.test(t)){if(!(last.c===c&&performance.now()-last.
 if(fin)used=false;
 }
 function startRec(){
-if(!SR||listening)return;
+if(!SR||listening||!allowed())return;
 try{
 rec=new SR();rec.lang='ko-KR';rec.continuous=true;rec.interimResults=true;rec.maxAlternatives=1;
 rec.onstart=()=>{listening=true;paintMic()};
 rec.onresult=e=>{for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];heard(r[0].transcript,r.isFinal)}};
 rec.onerror=e=>{if(e.error==='not-allowed'||e.error==='service-not-allowed'){denied=true;want=false}paintMic()};
-rec.onend=()=>{listening=false;used=false;if(want&&!denied&&document.visibilityState==='visible')setTimeout(()=>{if(want&&!listening)startRec()},250);paintMic()};
+rec.onend=()=>{listening=false;used=false;setTimeout(syncRec,250);paintMic()};
 rec.start();
 }catch(e){paintMic()}
 }
-$('micb').onclick=()=>{audio();if(!SR)return;if(want){want=false;try{rec&&rec.stop()}catch(e){}}else{want=true;denied=false;startRec()}paintMic()};
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&want&&!listening)startRec()});
+$('micb').onclick=()=>{audio();if(!SR)return;want=!want;if(want)denied=false;syncRec();paintMic()};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncRec()});
 paintMic();
 
 function stp(id,label,v,lock){return `<div class="row"><span class="t">${label}</span><span class="num">${fmt(v)}</span><span class="stp"><button data-a="${id}" data-d="-15" aria-label="${label} 15초 줄이기"${lock}>−</button><button data-a="${id}" data-d="15" aria-label="${label} 15초 늘리기"${lock}>+</button></span></div>`}
